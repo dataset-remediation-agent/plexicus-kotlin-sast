@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 import org.springframework.web.multipart.MultipartFile
+import java.io.IOException
 import java.nio.file.InvalidPathException
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -74,8 +75,36 @@ class FileController {
      */
     @GetMapping("/get")
     fun get(@RequestParam name: String): ResponseEntity<Resource> {
-        val path = Paths.get(uploadDir, name)
-        val resource = FileSystemResource(path.toFile())
+        val requested = try {
+            Paths.get(name)
+        } catch (_: InvalidPathException) {
+            return ResponseEntity.badRequest().build()
+        }
+        if (requested.isAbsolute || name.isEmpty()) {
+            return ResponseEntity.badRequest().build()
+        }
+
+        val base = Paths.get(uploadDir).toAbsolutePath().normalize()
+        val candidate = base.resolve(requested)
+        if (!candidate.normalize().startsWith(base)) {
+            return ResponseEntity.badRequest().build()
+        }
+
+        val realBase = try {
+            base.toRealPath()
+        } catch (_: IOException) {
+            return ResponseEntity.notFound().build()
+        }
+        val path = try {
+            candidate.toRealPath()
+        } catch (_: IOException) {
+            return ResponseEntity.notFound().build()
+        }
+        if (path == realBase || !path.startsWith(realBase)) {
+            return ResponseEntity.badRequest().build()
+        }
+
+        val resource = FileSystemResource(path)
         val headers = HttpHeaders().apply {
             contentType = MediaType.APPLICATION_OCTET_STREAM
             // Note: no Content-Disposition header set — browsers may render
