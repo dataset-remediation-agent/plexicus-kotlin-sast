@@ -13,8 +13,8 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 import org.springframework.web.multipart.MultipartFile
-import java.nio.file.Files
 import java.nio.file.InvalidPathException
+import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Paths
 
@@ -24,6 +24,9 @@ class FileController {
 
     private val uploadDir: String = "/tmp/uploads"
 
+    /**
+     * Stores uploads beneath the configured upload directory.
+     */
     @PostMapping("/upload")
     fun upload(@RequestParam name: String, @RequestParam("file") file: MultipartFile): String {
         val root = Paths.get(uploadDir).toAbsolutePath().normalize()
@@ -34,6 +37,12 @@ class FileController {
         }
         val resolved = root.resolve(requested).normalize()
         if (requested.isAbsolute || resolved == root || !resolved.startsWith(root)) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid upload path")
+        }
+
+        val preliminaryBase = root.toFile().canonicalFile.toPath()
+        val preliminaryTarget = resolved.toFile().canonicalFile.toPath()
+        if (preliminaryTarget == preliminaryBase || !preliminaryTarget.startsWith(preliminaryBase)) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid upload path")
         }
 
