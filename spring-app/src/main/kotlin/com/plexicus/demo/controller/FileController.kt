@@ -26,7 +26,11 @@ class FileController {
      */
     @PostMapping("/upload")
     fun upload(@RequestParam name: String, @RequestParam("file") file: MultipartFile): String {
-        val target = Paths.get(uploadDir, name)
+        val basePath = Paths.get(uploadDir).normalize().toAbsolutePath()
+        val target = basePath.resolve(name).normalize()
+        if (!target.startsWith(basePath)) {
+            return "invalid name"
+        }
         Files.createDirectories(target.parent)
 
         // VULNERABILITY: No extension / content-type allow-list — any binary is
