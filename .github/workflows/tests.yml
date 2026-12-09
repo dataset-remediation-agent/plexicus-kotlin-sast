@@ -1,0 +1,29 @@
+name: Tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    container: gradle:8.7-jdk21
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: spring-app
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        shell: bash
+        run: |
+          gradle --no-daemon testClasses
+      - name: Run unit tests
+        shell: bash
+        run: |
+          gradle --no-daemon test
