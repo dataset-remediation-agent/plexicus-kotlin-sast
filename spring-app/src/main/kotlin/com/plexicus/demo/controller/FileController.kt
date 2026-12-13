@@ -29,7 +29,7 @@ class FileController {
     /**
      * Stores uploads beneath the configured upload directory.
      */
-    @PostMapping("/upload")
+    @PostMapping("/upload", produces = [MediaType.TEXT_PLAIN_VALUE])
     fun upload(@RequestParam name: String, @RequestParam("file") file: MultipartFile): String {
         val base = Paths.get(uploadDir).toFile().canonicalFile.toPath()
         val relativeName = try {
