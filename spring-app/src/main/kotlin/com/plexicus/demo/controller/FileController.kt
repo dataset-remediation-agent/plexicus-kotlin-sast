@@ -36,10 +36,12 @@ class FileController {
         } catch (ex: InvalidPathException) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid upload path", ex)
         }
-        if (relativeName.isAbsolute) {
+        val candidate = base.resolve(relativeName).normalize()
+        if (name.isEmpty() || relativeName.isAbsolute || candidate == base || !candidate.startsWith(base)) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid upload path")
         }
-        val target = base.resolve(relativeName).toFile().canonicalFile.toPath()
+
+        val target = candidate.toFile().canonicalFile.toPath()
         if (target == base || !target.startsWith(base) || Files.isSymbolicLink(target)) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid upload path")
         }
