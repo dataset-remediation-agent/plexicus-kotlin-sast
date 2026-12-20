@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 import org.springframework.web.multipart.MultipartFile
+import org.springframework.web.util.HtmlUtils
 import java.nio.file.Files
 import java.nio.file.InvalidPathException
 import java.nio.file.LinkOption
@@ -54,7 +55,7 @@ class FileController {
         // VULNERABILITY: No extension / content-type allow-list — any binary is
         // accepted. PLEXICUS-RULE: SPRING-UPLOAD-UNRESTRICTED
         Files.write(target, file.bytes, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, LinkOption.NOFOLLOW_LINKS)
-        return "stored=${target.toAbsolutePath()}"
+        return "stored=${HtmlUtils.htmlEscape(target.toAbsolutePath().toString(), "UTF-8")}"
     }
 
     /**
