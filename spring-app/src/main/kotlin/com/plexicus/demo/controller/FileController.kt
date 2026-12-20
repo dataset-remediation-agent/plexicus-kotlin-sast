@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
+import org.springframework.web.util.HtmlUtils
 import org.springframework.web.multipart.MultipartFile
 import java.nio.file.InvalidPathException
 import java.nio.file.Files
@@ -54,7 +55,7 @@ class FileController {
             java.nio.file.StandardOpenOption.CREATE,
             java.nio.file.StandardOpenOption.TRUNCATE_EXISTING
         )
-        return "stored=${target.toAbsolutePath()}"
+        return "stored=${HtmlUtils.htmlEscape(target.toAbsolutePath().toString(), Charsets.UTF_8.name())}"
     }
 
     /**
