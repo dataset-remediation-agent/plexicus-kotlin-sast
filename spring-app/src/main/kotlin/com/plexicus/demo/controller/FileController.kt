@@ -16,6 +16,7 @@ import org.springframework.web.multipart.MultipartFile
 import java.nio.file.Files
 import java.nio.file.InvalidPathException
 import java.nio.file.LinkOption
+import java.nio.file.NoSuchFileException
 import java.nio.file.Paths
 import java.nio.file.StandardOpenOption
 
@@ -62,7 +63,26 @@ class FileController {
      */
     @GetMapping("/get")
     fun get(@RequestParam name: String): ResponseEntity<Resource> {
-        val path = Paths.get(uploadDir, name)
+        val path = try {
+            val root = Paths.get(uploadDir).toRealPath()
+            val relativePath = Paths.get(name)
+            if (relativePath.isAbsolute) {
+                return ResponseEntity.badRequest().build()
+            }
+            val candidate = root.resolve(relativePath)
+            if (!candidate.normalize().startsWith(root)) {
+                return ResponseEntity.badRequest().build()
+            }
+            val resolved = candidate.toRealPath()
+            if (resolved == root || !resolved.startsWith(root)) {
+                return ResponseEntity.badRequest().build()
+            }
+            resolved
+        } catch (_: InvalidPathException) {
+            return ResponseEntity.badRequest().build()
+        } catch (_: NoSuchFileException) {
+            return ResponseEntity.notFound().build()
+        }
         val resource = FileSystemResource(path.toFile())
         val headers = HttpHeaders().apply {
             contentType = MediaType.APPLICATION_OCTET_STREAM
