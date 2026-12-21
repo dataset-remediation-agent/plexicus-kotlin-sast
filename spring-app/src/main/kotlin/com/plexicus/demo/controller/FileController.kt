@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 import org.springframework.web.multipart.MultipartFile
 import java.nio.file.Files
+import java.nio.file.InvalidPathException
 import java.nio.file.LinkOption
 import java.nio.file.Paths
 import java.nio.file.StandardOpenOption
@@ -30,7 +31,11 @@ class FileController {
     @PostMapping("/upload")
     fun upload(@RequestParam name: String, @RequestParam("file") file: MultipartFile): String {
         val uploadPath = Paths.get(uploadDir).toAbsolutePath().normalize()
-        val relativePath = Paths.get(name)
+        val relativePath = try {
+            Paths.get(name)
+        } catch (e: InvalidPathException) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid upload path", e)
+        }
         val candidate = uploadPath.resolve(relativePath).normalize()
         if (relativePath.isAbsolute || candidate == uploadPath || !candidate.startsWith(uploadPath)) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid upload path")
