@@ -16,6 +16,7 @@ import org.springframework.web.multipart.MultipartFile
 import java.nio.file.Files
 import java.nio.file.InvalidPathException
 import java.nio.file.LinkOption
+import java.nio.file.NoSuchFileException
 import java.nio.file.Paths
 import java.nio.file.StandardOpenOption
 
@@ -39,10 +40,29 @@ class FileController {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid upload path", e)
         }
         val resolved = base.resolve(relativeName).normalize()
-        val target = resolved.toFile().canonicalFile.toPath()
         if (Files.isSymbolicLink(uploadRoot) || relativeName.isAbsolute ||
-            resolved == base || !resolved.startsWith(base) || target == base || !target.startsWith(base)
+            resolved == base || !resolved.startsWith(base)
         ) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid upload path")
+        }
+
+        // New directories have no real path yet. Resolve the nearest existing ancestor.
+        var ancestor = resolved
+        val checkedPath = run {
+            while (ancestor != base) {
+                try {
+                    return@run ancestor.toRealPath().resolve(ancestor.relativize(resolved))
+                } catch (_: NoSuchFileException) {
+                    if (Files.isSymbolicLink(ancestor)) {
+                        throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid upload path")
+                    }
+                    ancestor = ancestor.parent
+                }
+            }
+            resolved
+        }
+        val target = checkedPath.toFile().canonicalFile.toPath()
+        if (target == base || !target.startsWith(base)) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid upload path")
         }
         Files.createDirectories(target.parent)
