@@ -83,7 +83,22 @@ class FileController {
      */
     @GetMapping("/get")
     fun get(@RequestParam name: String): ResponseEntity<Resource> {
-        val path = Paths.get(uploadDir, name)
+        val path = try {
+            val base = Paths.get(uploadDir).toRealPath()
+            val requested = base.resolve(name)
+            if (!requested.normalize().startsWith(base)) {
+                return ResponseEntity.badRequest().build()
+            }
+            val resolved = requested.toRealPath()
+            if (resolved == base || !resolved.startsWith(base)) {
+                return ResponseEntity.badRequest().build()
+            }
+            resolved
+        } catch (_: InvalidPathException) {
+            return ResponseEntity.badRequest().build()
+        } catch (_: NoSuchFileException) {
+            return ResponseEntity.notFound().build()
+        }
         val resource = FileSystemResource(path.toFile())
         val headers = HttpHeaders().apply {
             contentType = MediaType.APPLICATION_OCTET_STREAM
