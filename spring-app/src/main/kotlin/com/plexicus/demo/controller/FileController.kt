@@ -3,6 +3,7 @@ package com.plexicus.demo.controller
 import org.springframework.core.io.FileSystemResource
 import org.springframework.core.io.Resource
 import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
@@ -10,8 +11,12 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.server.ResponseStatusException
 import org.springframework.web.multipart.MultipartFile
 import java.nio.file.Files
+import java.nio.file.InvalidPathException
+import java.nio.file.LinkOption
+import java.nio.file.StandardOpenOption
 import java.nio.file.Paths
 
 @RestController
@@ -26,12 +31,25 @@ class FileController {
      */
     @PostMapping("/upload")
     fun upload(@RequestParam name: String, @RequestParam("file") file: MultipartFile): String {
-        val target = Paths.get(uploadDir, name)
+        val base = Paths.get(uploadDir).toFile().canonicalFile.toPath()
+        val relative = try {
+            Paths.get(name)
+        } catch (_: InvalidPathException) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid upload name")
+        }
+        if (relative.isAbsolute) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid upload name")
+        }
+        val target = base.resolve(relative).toFile().canonicalFile.toPath()
+        if (target == base || !target.startsWith(base)) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid upload name")
+        }
         Files.createDirectories(target.parent)
 
         // VULNERABILITY: No extension / content-type allow-list — any binary is
         // accepted. PLEXICUS-RULE: SPRING-UPLOAD-UNRESTRICTED
-        Files.write(target, file.bytes)
+        Files.write(target, file.bytes, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING,
+            StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS)
         return "stored=${target.toAbsolutePath()}"
     }
 
