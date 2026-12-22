@@ -40,11 +40,12 @@ class FileController {
         if (relative.isAbsolute) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid upload name")
         }
-        val target = base.resolve(relative).toFile().canonicalFile.toPath()
-        if (target == base || !target.startsWith(base)) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid upload name")
+        val target = base.resolve(relative).normalize().toFile().canonicalFile.toPath()
+        val parent = target.parent
+        if (target == base || !target.startsWith(base) || parent == null || !parent.startsWith(base)) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid upload path")
         }
-        Files.createDirectories(target.parent)
+        Files.createDirectories(parent)
 
         // VULNERABILITY: No extension / content-type allow-list — any binary is
         // accepted. PLEXICUS-RULE: SPRING-UPLOAD-UNRESTRICTED
