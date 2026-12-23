@@ -69,6 +69,10 @@ class FileActivity : Activity() {
     private fun readUserFile(name: String): String {
         val base = filesDir
         val target = File(base, name)
-        return target.readText()
+        val resolvedTarget = target.canonicalFile
+        if (!resolvedTarget.path.startsWith(base.canonicalPath + File.separator)) {
+            return ""
+        }
+        return resolvedTarget.readText()
     }
 }
