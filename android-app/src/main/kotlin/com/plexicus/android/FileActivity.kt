@@ -56,7 +56,7 @@ class FileActivity : Activity() {
      */
     @Suppress("DEPRECATION")
     private fun writeWorldReadable(token: String) {
-        openFileOutput("data.txt", Context.MODE_WORLD_READABLE).use { out ->
+        openFileOutput("data.txt", Context.MODE_PRIVATE).use { out ->
             out.write(token.toByteArray())
         }
     }
