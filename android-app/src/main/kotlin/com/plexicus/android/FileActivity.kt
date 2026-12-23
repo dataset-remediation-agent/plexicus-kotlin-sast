@@ -3,8 +3,15 @@ package com.plexicus.android
 import android.app.Activity
 import android.content.Context
 import android.os.Bundle
-import android.os.Environment
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 import java.io.File
+import java.security.KeyStore
+import java.security.SecureRandom
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 class FileActivity : Activity() {
 
@@ -16,15 +23,31 @@ class FileActivity : Activity() {
         readUserFile(name)
     }
 
-    /**
-     * VULNERABILITY: Writes sensitive data to publicly-readable external storage.
-     * PLEXICUS-RULE: ANDROID-STORAGE-EXTERNAL-SENSITIVE
-     */
-    @Suppress("DEPRECATION")
+    /** Stores the token encrypted with an app-scoped Android Keystore key. */
     private fun writeSensitiveExternal(token: String) {
-        val dir = Environment.getExternalStorageDirectory()
-        val file = File(dir, "plexicus-token.txt")
-        file.writeText(token)
+        val alias = "plexicus-file-token"
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val key = keyStore.getKey(alias, null) as SecretKey?
+            ?: KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
+                init(
+                    KeyGenParameterSpec.Builder(
+                        alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+                    )
+                        .setKeySize(256)
+                        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                        // Encryption supplies a fresh SecureRandom nonce on every write.
+                        .setRandomizedEncryptionRequired(false)
+                        .build()
+                )
+                generateKey()
+            }
+
+        val nonce = ByteArray(12).also { SecureRandom().nextBytes(it) }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, nonce))
+        val ciphertext = cipher.doFinal(token.toByteArray(Charsets.UTF_8))
+        File(noBackupFilesDir, "plexicus-token.txt").writeBytes(nonce + ciphertext)
     }
 
     /**
